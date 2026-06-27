@@ -41,6 +41,9 @@ erpnext.financial_statements = {
 	_is_special_view: function (column, data) {
 		if (!data) return false;
 		const view = get_filter_value("selected_view");
+		// First period of each dim has no prior in Growth → show raw currency, not %.
+		// Margin always shows % for all period columns (income row = 100%).
+		if (view === "Growth" && column.is_first_in_dimension) return false;
 		return (view === "Growth" && column.colIndex >= 3) || (view === "Margin" && column.colIndex >= 2);
 	},
 
@@ -371,6 +374,18 @@ erpnext.financial_statements = {
 				});
 			});
 		}
+	},
+
+	get_accounting_dimension_options: function () {
+		const options = ["", "Cost Center", "Project"];
+		frappe.db
+			.get_list("Accounting Dimension", { fields: ["document_type"], filters: { disabled: 0 } })
+			.then((res) => {
+				res.forEach((dimension) => {
+					options.push(dimension.document_type);
+				});
+			});
+		return options;
 	},
 };
 

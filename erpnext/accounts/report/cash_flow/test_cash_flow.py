@@ -2,9 +2,10 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.utils import today
+from frappe.utils import getdate, today
 
 from erpnext.accounts.report.cash_flow.cash_flow import execute
+from erpnext.accounts.report.financial_statements import build_period_list, is_dimension_grouped
 from erpnext.accounts.utils import get_fiscal_year
 from erpnext.tests.utils import ERPNextTestSuite
 
@@ -68,3 +69,26 @@ class TestCashFlow(ERPNextTestSuite):
 		make_journal_entry(asset_account, "Cash - _TC", 800, posting_date=today(), submit=True)
 
 		self.assertEqual(self.net_change_in_cash() - before, -800)
+
+	def test_group_by_dimension(self):
+		filters = frappe._dict(
+			company=self.company,
+			period_start_date=getdate(),
+			period_end_date=getdate(),
+			filter_based_on="Date Range",
+			periodicity="Yearly",
+			accumulated_values=False,
+			group_by_dimension="Cost Center",
+			show_opening_and_closing_balance=False,
+			presentation_currency=None,
+			finance_book=None,
+		)
+
+		period_list = build_period_list(filters)
+		self.assertTrue(period_list)
+		self.assertTrue(is_dimension_grouped(period_list))
+
+		columns, *_ = execute(filters)
+
+		dim_cols = [c for c in columns if c.get("dimension_value")]
+		self.assertTrue(len(dim_cols) > 0)
